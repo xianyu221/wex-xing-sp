@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数据概览 - 视频号·助手</title>
+<style>
+/* ===== 全局重置 + border-box 盒模型 ===== */
+*{margin:0;padding:0;box-sizing:border-box}
+/* ===== 页面字体与浅灰背景（与主页一致） ===== */
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:#f7f7f7}
+/* ===== 禁止整页横向滚动：窗口变窄时只让表格自己横向滚动，避免内容滑到侧边栏下面 ===== */
+html,body{overflow-x:hidden}
+/* ===== 侧边栏：固定左侧 272px 白色纵向 ===== */
+.sidebar{position:fixed;top:0;left:0;bottom:0;width:272px;background:#fff;display:flex;flex-direction:column;padding:0}
+/* ===== Logo 头部区 272×120 ===== */
+.logo-wrap{margin:0;height:120px;padding:56px 28px 32px;display:flex;align-items:center}
+.logo{display:flex;align-items:center;gap:8px}
+.logo img{width:27px;height:23px;display:block;object-fit:contain}
+.logo .name{font-size:20px;line-height:20px;font-weight:500;color:rgba(0,0,0,.9);letter-spacing:.5px}
+/* ===== 菜单列表与菜单项通用（与主页一致） ===== */
+.menu{display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#dcdcdc transparent}
+.mi{display:flex;align-items:center;height:56px;margin:0 16px;padding:16px;border-radius:10px;cursor:pointer;color:#3d3d3d;font-size:15px;text-decoration:none;transition:background .18s,color .18s;user-select:none}
+.mi:hover{background:#f6f6f6}
+.mi .ic{width:20px;height:20px;flex:none;margin-right:13px;object-fit:contain}
+.mi .txt{flex:1;font-weight:500}
+/* ===== 隐藏单选钮：橙色选中互斥 ===== */
+.nr{display:none}
+/* ===== 原生收展开关 summary：去默认三角 ===== */
+summary{list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+/* ===== 下拉箭头 21px 浅灰 ===== */
+.mi .arr{width:21px;height:21px;flex:none;color:#c3c3c3;transition:transform .2s}
+/* ===== 主项被选中：橙色渐变（本页默认无主项选中） ===== */
+.mi:has(.nr:checked){background:linear-gradient(180deg,#fff7e8,#fdeecf);color:#ea9130;font-weight:500}
+.mi:has(.nr:checked) .ic{color:#ea9130}
+/* ===== 展开的分组：箭头朝上（父项保持白底，橙色只给子项，与截图一致） ===== */
+details[open] .arr{transform:rotate(180deg)}
+/* ===== 子菜单项：高 56，文字缩进对齐父项 ===== */
+.si{display:flex;align-items:center;height:56px;margin:0 16px;padding:0 16px 0 49px;border-radius:10px;cursor:pointer;font-size:15px;color:#3d3d3d;user-select:none;transition:background .18s;text-decoration:none}
+.si:hover{background:#f6f6f6}
+/* ===== 子菜单项选中：橙色（本页默认「剧集管理」） ===== */
+.si:has(.nr:checked){background:linear-gradient(180deg,#fff7e8,#fdeecf);color:#ea9130;font-weight:500}
+/* ===== 通知角标 ===== */
+.badge{background:#fa5151;color:#fff;font-size:11px;line-height:1;padding:4px 7px;border-radius:99px;font-weight:400}
+/* ===== 底部账号头像占位 ===== */
+.avatar{width:26px;height:26px;border-radius:50%;flex:none;margin-right:13px;background:url('头像.png') center/cover no-repeat}
+/* ===== 弹性占位：菜单区已自动撑满，占位不再参与布局 ===== */
+.spacer{display:none}
+.bottom{margin:0;height:152px;padding:16px;background:#fff;border-top:1px solid #ececec;display:flex;flex-direction:column;gap:6px}
+.bottom .mi{flex:1}
+/* ===== 菜单文字 17px 微软雅黑 ===== */
+.menu .txt{font-size:17px;font-family:"微软雅黑",sans-serif;font-weight:500}
+
+/* ==================== 右侧内容区：数据概览页 ==================== */
+/* ===== 内容区：让出 272px 侧边栏 ===== */
+.content{margin-left:272px;padding:28px 0 40px}
+/* ===== 居中容器：最大 1288px，窗口变窄时自动收缩 ===== */
+.container-center{width:100%;max-width:1288px;margin:0 auto;padding:0 32px;box-sizing:border-box}
+/* ===== 页面大标题：18px 加粗黑字（与其他页面一致） ===== */
+.pg-title{font-size:18px;font-weight:600;color:rgba(0,0,0,.9)}
+/* ===== 页签行：与大标题间距 16px ===== */
+.pg-tabs{display:flex;align-items:flex-end;gap:28px;margin-top:16px}
+/* ===== 页签：灰字，a 链接去掉下划线 ===== */
+.ptab{position:relative;padding-bottom:12px;font-size:15px;color:#5a5a5a;cursor:pointer;text-decoration:none}
+/* ===== 当前页签：黑字加粗 + ::after 黑色下划线 ===== */
+.ptab.active{color:rgba(0,0,0,.9);font-weight:600}
+.ptab.active::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:#1a1a1a;border-radius:2px}
+/* ===== 使用指南：蓝字靠右 ===== */
+.guide{margin-left:auto;color:#4c84ff;font-size:14px;cursor:pointer}
+/* ===== 统计卡行：两张卡并排，间距 24px ===== */
+.ov-top{display:flex;gap:24px;margin-top:20px}
+/* ===== 统计卡：白底圆角 ===== */
+.ov-card{flex:1;background:#fff;border-radius:12px;padding:22px 28px 28px}
+/* ===== 卡头：标题左、日期区间右 ===== */
+.ov-head{display:flex;align-items:center}
+.ov-title{font-size:15px;font-weight:600;color:rgba(0,0,0,.9)}
+/* ===== 日期区间框：固定 244×38，紧接搜索框（间距 16px），内含起止日期 + 日历图标 ===== */
+/* ===== 日期区间框：内含两个可点击的日期 + 「至」+ 日历图标 ===== */
+.drange{display:flex;align-items:center;gap:6px;width:244px;height:38px;border:1px solid #e5e5e5;border-radius:6px;padding:0 10px;font-size:14px;color:rgba(0,0,0,.9)}
+/* ===== 统计卡头部：日期框推到最右（筛选行里的保持紧跟搜索框） ===== */
+.ov-head .drange{margin-left:auto}
+/* ===== 单个日期：原生日期输入，去边框透明底，整块可点开日历 ===== */
+.dt{position:relative;width:92px;border:none;background:transparent;padding:0;font-size:14px;font-family:inherit;color:rgba(0,0,0,.9);outline:none;cursor:pointer}
+/* ===== 把原生日历按钮铺满整个输入框并隐藏，点哪都能弹出日历 ===== */
+.dt::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+/* ===== 起止日期之间的「至」 ===== */
+.sep{font-size:13px;color:#b5b5b5;flex:none}
+.drange svg{width:14px;height:14px;color:#9a9a9a}
+/* ===== 统计网格：3 列 / 2 列两种，行间距 26px，全部居中 ===== */
+.ov-grid{display:grid;margin-top:20px;row-gap:20px}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+/* ===== 指标块：180×70，标签在上、数值在下 ===== */
+.ov-item{height:70px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+/* ===== 基础数据区（g3）六项文字改用微软雅黑 ===== */
+.ov-grid.g3 .ov-item{font-family:"微软雅黑","Microsoft YaHei",sans-serif}
+/* ===== 指标标签：13px 灰字，? 图标 12px ===== */
+.ov-item .lb{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:#8a8a8a}
+.ov-item .lb svg{width:12px;height:12px;color:#b5b5b5}
+/* ===== 指标数值：24px 常规字重，行高 34px ===== */
+.ov-item .val{font-size:24px;line-height:34px;font-weight:350;color:rgba(0,0,0,.9)}
+/* ===== 收入数据区（g2）四项数值单独加粗 ===== */
+.ov-grid.g2 .ov-item .val{font-size: 22px; font-weight: 500; color: #1D2129; letter-spacing: 0.2px; font-variant-numeric: tabular-nums;line-height: 1.4;}
+/* ===== 按建议做的验证规则：强制 700 + 微软雅黑（用来判断是字体缺字重还是选择器没命中） ===== */
+.ov-grid.g2 .ov-item .val{font-weight:700 !important;font-family:"Microsoft YaHei",sans-serif}
+/* ===== 收入数据区（g2）四项文字单独改字体（微软雅黑） ===== */
+.ov-grid.g2 .ov-item{font-family:"阿里巴巴普惠体","Microsoft YaHei",sans-serif}
+/* ===== 单条剧集数据卡 ===== */
+.list-card{background:#fff;border-radius:12px;margin-top:24px;padding:24px}
+.lc-title{font-size:16px;font-weight:600;color:rgba(0,0,0,.9)}
+/* ===== 筛选行：搜索 242 + 间距 16 + 日期 244 = 502，整体高 40（与原站一致） ===== */
+.filters{display:flex;align-items:center;gap:16px;margin-top:16px}
+.search{position:relative;width:242px}
+.search input{width:100%;height:40px;border:1px solid #e5e5e5;border-radius:8px;padding:0 34px 0 12px;font-size:14px;color:#333;outline:none;background:#fff}
+.search input::placeholder{color:#b5b5b5}
+.search svg{position:absolute;right:10px;top:11px;width:17px;height:17px;color:#b5b5b5}
+/* ===== 下载数据：蓝字推到最右 ===== */
+.download{margin-left:auto;color:#4c84ff;font-size:13px;cursor:pointer}
+/* ===== 表格外壳：横向滚动（原站列宽大，需要左右滚动） ===== */
+.twrap{overflow-x:auto;margin-top:8px}
+/* ===== 表格内层：300 + 7×180 + 76 + 76 + 90 = 1792 ===== */
+.tinner{min-width:1792px}
+/* ===== 表头/数据行共用同一组固定列宽（与原站 th 180px 一致） ===== */
+.thead,.trow{display:grid;grid-template-columns:300px repeat(7,180px) 76px 76px 90px;align-items:center}
+/* ===== 每个单元格左右内边距 16px（与原站 padding 12px 16px 一致） ===== */
+.thead > *,.trow > *{padding-left:16px;padding-right:16px}
+/* ===== 表头：高 51px，浅灰底 #FAFAFA，14px 灰字 ===== */
+.thead{height:51px;background:#FAFAFA;font-size:14px;color:#8a8a8a}
+.th-c{text-align:center}
+.th-r{text-align:right}
+/* ===== 表头小图标列（♡/👍）：灰色居中 ===== */
+.th-ic{display:flex;align-items:center;justify-content:center}
+.th-ic svg{width:15px;height:15px;color:#8a8a8a}
+/* ===== 数据行：上下内边距 16px，数值列与海报整块垂直居中，分割线，最后一行去掉 ===== */
+.trow{padding:16px 0;border-bottom:1px solid #f2f2f2;align-items:center}
+.trow:last-child{border-bottom:none}
+/* ===== 被日期筛选条件排除的数据行：隐藏 ===== */
+.trow.hide{display:none}
+/* ===== 剧集单元格：64×64 海报 + 名称/日期纵向，整体顶部对齐 ===== */
+.d-cell{display:flex;align-items:flex-start;gap:12px}
+/* ===== 海报缩略图：64×64 圆角，素材2 图片等比裁切填满 ===== */
+.poster{width:64px;height:64px;border-radius:4px;flex:none;object-fit:cover;display:block;background:#1c1713}
+/* ===== 名称/日期纵向容器：高度与 64px 海报一致，文字块在海报内垂直居中 ===== */
+.d-info{display:flex;flex-direction:column;justify-content:center;height:64px}
+/* ===== 剧集名称：14px、行高 20px、颜色 rgba(0,0,0,.9)（与原站 playlet-name 一致） ===== */
+.d-name{font-size:14px;line-height:20px;color:rgba(0,0,0,.9)}
+/* ===== 发表日期：14px、行高 20px、rgba(0,0,0,.3)，与名称间距 8px（与原站 playlet-time 一致）；可点击按当天筛选 ===== */
+.d-date{font-size:14px;line-height:20px;color:rgba(0,0,0,.3);margin-top:8px;cursor:pointer}
+/* ===== 居中数值列：14px 黑字，行高 20px（与原站 media-count 一致） ===== */
+.c{text-align:center;font-size:14px;line-height:20px;color:rgba(0,0,0,.9)}
+/* ===== 右对齐数值列（金额列）：14px 黑字，行高 20px ===== */
+.r{text-align:right;font-size:14px;line-height:20px;color:rgba(0,0,0,.9)}
+/* ===== 操作列：蓝色「详情」靠右；整列吸右，滚动时固定并上下盖满整行 ===== */
+.ops{display:flex;align-items:center;justify-content:flex-end;position:sticky;right:0;z-index:2;background:#fff;align-self:stretch;margin:-16px 0;padding-top:16px;padding-bottom:16px}
+/* ===== 表头「操作」同样吸右，底色随表头浅灰 ===== */
+.thead > :last-child{position:sticky;right:0;z-index:2;background:#FAFAFA;align-self:stretch;display:flex;align-items:center;justify-content:center}
+/* ===== 首列（海报+剧名+日期）吸左：横向滚动时固定不动，并上下延伸盖满整行 ===== */
+.trow > .d-cell{position:sticky;left:0;z-index:1;background:#fff;align-self:stretch;margin:-16px 0;padding-top:16px;padding-bottom:16px}
+.thead > :first-child{position:sticky;left:0;z-index:2;background:#FAFAFA;align-self:stretch;display:flex;align-items:center}
+/* ===== 横向滚动后左右固定列出现连续浅阴影（行与行之间不断开） ===== */
+.twrap.rolled-left .trow > .d-cell,
+.twrap.rolled-left .thead > :first-child{box-shadow:8px 0 10px -8px rgba(0,0,0,.16)}
+.twrap.rolled-right .ops,
+.twrap.rolled-right .thead > :last-child{box-shadow:-8px 0 10px -8px rgba(0,0,0,.16)}
+.ops span{color:#4c84ff;font-size:14px;cursor:pointer}
+/* ===== 分页：居中横排，当前页橙色，跳至橙色 ===== */
+.pager{display:flex;align-items:center;justify-content:center;gap:10px;padding:26px 0 4px;font-size:13px;color:#5a5a5a}
+.pg-arrow{width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#9a9a9a}
+.pg-arrow svg{width:14px;height:14px}
+.pg-num{min-width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;cursor:pointer}
+.pg-num.on{color:#ea9130;font-weight:600}
+.pg-input{width:44px;height:28px;border:1px solid #e5e5e5;border-radius:4px;text-align:center;font-size:13px;color:#333;outline:none}
+.pg-jump{color:#ea9130;cursor:pointer}
+/* ===== 页脚：链接左、版权右 ===== */
+.page-footer{display:flex;align-items:center;padding:30px 0 34px;font-size:13px;color:#9a9a9a}
+.f-links{display:flex;gap:36px}
+.f-links a{color:#9a9a9a;cursor:pointer;text-decoration:none}
+.f-copy{margin-left:auto}
+
+/* ==================== 日期区间弹层（与原站一致） ==================== */
+.dp{position:absolute;z-index:60;width:304px;background:#fff;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.14);padding:12px 14px 14px;display:none}
+.dp.on{display:block}
+/* ===== 头部：‹ 年月 › ===== */
+.dp-head{position:relative;height:34px;display:flex;align-items:center;justify-content:center;font-size:14px;color:rgba(0,0,0,.9)}
+.dp-nav{position:absolute;top:0;width:26px;height:34px;display:flex;align-items:center;justify-content:center;color:#b5b5b5;cursor:pointer}
+.dp-nav:hover{color:#5a5a5a}
+.dp-nav svg{width:14px;height:14px}
+.dp-prev{left:0}
+.dp-next{right:0}
+/* ===== 星期行与日期网格 ===== */
+.dp-week,.dp-days{display:grid;grid-template-columns:repeat(7,1fr)}
+.dp-week{margin-top:6px;font-size:12px;color:#8a8a8a;text-align:center;line-height:30px}
+.dp-day{height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none}
+.dp-day span{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;color:rgba(0,0,0,.9)}
+.dp-day.out span{color:#c9c9c9}
+/* ===== 区间中间：浅绿色 ===== */
+.dp-day.in-range{background:#07c1601a}
+.dp-day.range-start,.dp-day.range-end{background:#07c1601a}
+.dp-day.range-start{border-radius:17px 0 0 17px}
+.dp-day.range-end{border-radius:0 17px 17px 0}
+.dp-day.range-start.range-end{border-radius:17px}
+/* ===== 起止日：黄色圆形 ===== */
+.dp-day.range-start span,.dp-day.range-end span{background:#f59a23;color:#fff}
+.dp-day:hover span{background:#f5f5f5}
+.dp-day.range-start:hover span,.dp-day.range-end:hover span{background:#f59a23}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="logo-wrap">
+    <div class="logo">
+      <img src="素材/01_视频号logo.png" alt="视频号">
+      <span class="name">视频号 · 助手</span>
+    </div>
+  </div>
+
+  <nav class="menu">
+    <!-- 首页：回到主页 -->
+    <a class="mi" href="index.html">
+      <img class="ic" src="素材/02_首页_房子.png" alt="">
+      <span class="txt">首页</span>
+    </a>
+
+    <!-- 内容管理：7 个子项 -->
+    <details class="grp" name="sec">
+    <summary class="mi sub">
+      <img class="ic" src="素材/03_内容管理_播放框.png" alt="">
+      <span class="txt">内容管理</span>
+      <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </summary>
+    <div class="sub-list">
+      <label class="si"><input class="nr" type="radio" name="nav">视频</label>
+      <label class="si"><input class="nr" type="radio" name="nav">图文</label>
+      <label class="si"><input class="nr" type="radio" name="nav">音乐</label>
+      <label class="si"><input class="nr" type="radio" name="nav">音频</label>
+      <label class="si"><input class="nr" type="radio" name="nav">草稿箱</label>
+      <label class="si"><input class="nr" type="radio" name="nav">主页</label>
+      <label class="si"><input class="nr" type="radio" name="nav">活动</label>
+    </div>
+    </details>
+
+    <!-- 互动管理：3 个子项 -->
+    <details class="grp" name="sec">
+    <summary class="mi sub">
+      <img class="ic" src="素材/04_互动管理_气泡.png" alt="">
+      <span class="txt">互动管理</span>
+      <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </summary>
+    <div class="sub-list">
+      <label class="si"><input class="nr" type="radio" name="nav">评论</label>
+      <label class="si"><input class="nr" type="radio" name="nav">弹幕</label>
+      <label class="si"><input class="nr" type="radio" name="nav">私信</label>
+    </div>
+    </details>
+
+    <!-- 直播：5 个子项 -->
+    <details class="grp" name="sec">
+    <summary class="mi sub">
+      <img class="ic" src="素材/05_直播_靶心.png" alt="">
+      <span class="txt">直播</span>
+      <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </summary>
+    <div class="sub-list">
+      <label class="si"><input class="nr" type="radio" name="nav">直播管理</label>
+      <label class="si"><input class="nr" type="radio" name="nav">直播商品管理</label>
+      <label class="si"><input class="nr" type="radio" name="nav">直播收入</label>
+      <label class="si"><input class="nr" type="radio" name="nav">直播预告</label>
+      <label class="si"><input class="nr" type="radio" name="nav">直播回放</label>
+    </div>
+    </details>
+
+    <!-- 收入与服务：默认展开，「剧集管理」橙色选中 -->
+    <details class="grp" name="sec" open>
+    <summary class="mi sub">
+      <img class="ic" src="素材/06_收入与服务_人民币.png" alt="">
+      <span class="txt">收入与服务</span>
+      <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </summary>
+    <div class="sub-list">
+      <label class="si"><input class="nr" type="radio" name="nav">收入权益</label>
+      <label class="si"><input class="nr" type="radio" name="nav">原创保护记录</label>
+      <label class="si"><input class="nr" type="radio" name="nav">加热工具</label>
+      <a class="si" href="剧集管理链接.html"><input class="nr" type="radio" name="nav" checked>剧集管理</a>
+    </div>
+    </details>
+
+    <!-- 带货中心：单项 -->
+    <label class="mi">
+      <input class="nr" type="radio" name="nav">
+      <img class="ic" src="素材/07_带货中心_帽子.png" alt="">
+      <span class="txt">带货中心</span>
+    </label>
+
+    <!-- 数据中心：5 个子项 -->
+    <details class="grp" name="sec">
+    <summary class="mi sub">
+      <img class="ic" src="素材/08_数据中心_柱状图.png" alt="">
+      <span class="txt">数据中心</span>
+      <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </summary>
+    <div class="sub-list">
+      <label class="si"><input class="nr" type="radio" name="nav">关注者数据</label>
+      <label class="si"><input class="nr" type="radio" name="nav">视频数据</label>
+      <label class="si"><input class="nr" type="radio" name="nav">图文数据</label>
+      <label class="si"><input class="nr" type="radio" name="nav">直播数据</label>
+      <label class="si"><input class="nr" type="radio" name="nav">带货数据</label>
+    </div>
+    </details>
+
+    <!-- 设置：3 个子项 -->
+    <details class="grp" name="sec">
+    <summary class="mi sub">
+      <img class="ic" src="素材/09_设置_齿轮.png" alt="">
+      <span class="txt">设置</span>
+      <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </summary>
+    <div class="sub-list">
+      <label class="si"><input class="nr" type="radio" name="nav">人员设置</label>
+      <label class="si"><input class="nr" type="radio" name="nav">自营账户管理</label>
+      <label class="si"><input class="nr" type="radio" name="nav">肖像授权管理</label>
+    </div>
+    </details>
+  </nav>
+
+  <div class="spacer"></div>
+  <div class="bottom">
+    <label class="mi">
+      <input class="nr" type="radio" name="nav">
+      <img class="ic" src="素材/10_通知中心_铃铛.png" alt="">
+      <span class="txt">通知中心</span>
+      <span class="badge">202</span>
+    </label>
+    <label class="mi">
+      <input class="nr" type="radio" name="nav">
+      <span class="avatar"></span>
+      <span class="txt">逐光回影剧场</span>
+      <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+    </label>
+  </div>
+</aside>
+
+<main class="content">
+<div class="container-center">
+  <!-- 页面大标题 -->
+  <div class="pg-title">剧集管理</div>
+  <!-- 页签：剧集发表（可跳回剧集管理）/ 数据概览（当前）/ 收入详情 -->
+  <div class="pg-tabs">
+    <a class="ptab" href="剧集管理链接.html">剧集发表</a>
+    <span class="ptab active">数据概览</span>
+    <span class="ptab">收入详情</span>
+    <span class="guide">使用指南</span>
+  </div>
+
+  <!-- 两张统计卡 -->
+  <div class="ov-top">
+    <div class="ov-card">
+      <div class="ov-head">
+        <span class="ov-title">基础数据</span>
+        <span class="drange"><input class="dt" type="date" value="2026-10-20"><span class="sep">至</span><input class="dt" type="date" value="2026-11-18"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg></span>
+      </div>
+      <div class="ov-grid g3">
+        <div class="ov-item"><span class="lb">上架短剧数</span><span class="val">10</span></div>
+        <div class="ov-item"><span class="lb">发表自主挂载视频数</span><span class="val">0</span></div>
+        <div class="ov-item"><span class="lb">发表CPS挂载视频数</span><span class="val">0</span></div>
+        <div class="ov-item"><span class="lb">剧集播放量</span><span class="val">3057.6万</span></div>
+        <div class="ov-item"><span class="lb">自主挂载播放量</span><span class="val">1661.2万</span></div>
+        <div class="ov-item"><span class="lb">CPS挂载播放量</span><span class="val">0</span></div>
+      </div>
+    </div>
+    <div class="ov-card">
+      <div class="ov-head">
+        <span class="ov-title">收入数据</span>
+        <span class="drange"><input class="dt" type="date" value="2026-10-20"><span class="sep">至</span><input class="dt" type="date" value="2026-11-18"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg></span>
+      </div>
+      <div class="ov-grid g2">
+        <div class="ov-item"><span class="lb">剧集总收入</span><span class="val">¥125,763.22</span></div>
+        <div class="ov-item"><span class="lb">剧集广告变现收入</span><span class="val">¥95,171.92</span></div>
+        <div class="ov-item"><span class="lb">剧集激励收入<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5"/><line x1="12" y1="16.8" x2="12" y2="16.9"/></svg></span><span class="val">¥12,576.32</span></div>
+        <div class="ov-item"><span class="lb">所选范围扣除收入<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5"/><line x1="12" y1="16.8" x2="12" y2="16.9"/></svg></span><span class="val">¥0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 单条剧集数据 -->
+  <div class="list-card">
+    <div class="ov-head"><span class="ov-title">单条剧集数据</span></div>
+    <div class="filters">
+      <div class="search"><input placeholder="搜索剧名"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.5" y2="16.5"/></svg></div>
+      <span class="drange"><input class="dt" type="date" value="2026-10-20"><span class="sep">至</span><input class="dt" type="date" value="2026-11-18"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg></span>
+      <span class="download">下载数据</span>
+    </div>
+    <div class="twrap">
+      <div class="tinner">
+        <!-- 11 列表头 -->
+        <div class="thead">
+          <span>剧集名</span>
+          <span class="th-c">发表自主挂载视频数</span>
+          <span class="th-c">剧集播放量</span>
+          <span class="th-c">自主挂载播放量</span>
+          <span class="th-r">剧集总收入</span>
+          <span class="th-r">广告变现收入</span>
+          <span class="th-r">剧集激励收入</span>
+          <span class="th-r">违规扣除收入</span>
+          <span class="th-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></span>
+          <span class="th-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.3a2 2 0 0 0 2-1.7l1.4-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg></span>
+          <span class="th-r">操作</span>
+        </div>
+
+        <!-- 剧集数据由下方脚本从共享数据渲染，与「剧集发表」使用同一份数据 -->
+      </div>
+    </div>
+
+    <!-- 分页 -->
+    <div class="pager">
+      <span class="pg-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 6 9 12 15 18"/></svg></span>
+      <span class="pg-num on">1</span>
+      <span class="pg-num">2</span>
+      <span class="pg-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></span>
+      <input class="pg-input" value="1">
+      <span class="pg-jump">跳转</span>
+    </div>
+  </div>
+
+  <!-- 页脚 -->
+  <div class="page-footer">
+    <div class="f-links">
+      <a href="#">关于腾讯</a>
+      <a href="#">微信视频号运营规范</a>
+      <a href="#">问题咨询</a>
+    </div>
+    <span class="f-copy">© 1998-2026 Tencent Inc. All Rights Reserved.</span>
+    
+  </div>
+</div>
+</main>
+<script src="剧集数据.js"></script>
+<script>
+/* ===== 单条剧集数据：全部由共享数据渲染，与「剧集发表」保持同一份数据 ===== */
+(function () {
+  var S = window.SeriesStore;
+  var thead = document.querySelector('.thead');
+  if (!thead) return;
+  var box = thead.parentNode;
+
+  /* 创建指定类名与文字的单元格 */
+  function cell(cls, text) {
+    var s = document.createElement('span');
+    s.className = cls;
+    s.textContent = text;
+    return s;
+  }
+
+  /* 渲染整张表（数据来自后端接口或本地兜底） */
+  function render(list) {
+
+  /* 倒序插入：每次放在表头之后，最终顺序与数据顺序一致 */
+  for (var i = list.length - 1; i >= 0; i--) {
+    var it = list[i];
+    var row = document.createElement('div');
+    row.className = 'trow';
+
+    /* 剧集名 + 发表日期（点击日期可按当天筛选） */
+    var dCell = document.createElement('div');
+    dCell.className = 'd-cell';
+    var poster;
+    if (it.cover) {
+      poster = document.createElement('img');
+      poster.className = 'poster';
+      poster.src = S.resolveCover(it.cover);
+      poster.alt = '';
+    } else {
+      poster = document.createElement('span');
+      poster.className = 'poster';
+    }
+    var info = document.createElement('div');
+    info.className = 'd-info';
+    var name = document.createElement('div');
+    name.className = 'd-name';
+    name.textContent = it.name;
+    var date = document.createElement('div');
+    date.className = 'd-date';
+    date.textContent = S.fmtDate(it.publishDate);
+    info.appendChild(name);
+    info.appendChild(date);
+    dCell.appendChild(poster);
+    dCell.appendChild(info);
+    row.appendChild(dCell);
+
+    row.appendChild(cell('c', String(it.videos || 0)));              /* 发表自主挂载视频数 */
+    row.appendChild(cell('c', S.fmtWan(it.playsWan)));              /* 剧集播放量 */
+    row.appendChild(cell('c', S.fmtWan(it.ownPlaysWan)));           /* 自主挂载播放量 */
+    row.appendChild(cell('r', S.fmtMoney(it.totalIncome)));         /* 剧集总收入 */
+    row.appendChild(cell('r', S.fmtMoney(it.adIncome)));            /* 广告变现收入 */
+    row.appendChild(cell('r', S.fmtMoney(it.incentiveIncome)));     /* 剧集激励收入 */
+    row.appendChild(cell('r', S.fmtMoney(it.deductIncome)));        /* 违规扣除收入 */
+    row.appendChild(cell('c', '0'));                                /* 点赞 */
+    row.appendChild(cell('c', '0'));                                /* 推荐 */
+
+    var ops = document.createElement('div');
+    ops.className = 'ops';
+    ops.appendChild(cell('', '详情'));
+    row.appendChild(ops);
+
+    box.insertBefore(row, thead.nextSibling);
+  }
+
+  /* 日期区间自动包含后台新增剧集的发表时间，避免被默认区间筛掉 */
+  var dates = [];
+  for (var j = 0; j < list.length; j++) {
+    if (!list[j].seed && list[j].publishDate) dates.push(list[j].publishDate);
+  }
+  if (dates.length) {
+    dates.sort();
+    var minD = dates[0], maxD = dates[dates.length - 1];
+    var ranges = document.querySelectorAll('.drange');
+    for (var r = 0; r < ranges.length; r++) {
+      var ds = ranges[r].querySelectorAll('.dt');
+      if (ds.length < 2) continue;
+      if (!ds[0].value || ds[0].value > minD) ds[0].value = minD;
+      if (!ds[1].value || ds[1].value < maxD) ds[1].value = maxD;
+    }
+  }
+
+  /* ===== 顶部统计卡：按当前已上架的剧集汇总 =====
+     后台新增/上架一部剧 → 各项数值相加；删除/下架 → 相减 */
+  function setOv(label, text) {
+    var items = document.querySelectorAll('.ov-item');
+    for (var i = 0; i < items.length; i++) {
+      var lb = items[i].querySelector('.lb');
+      if (lb && lb.textContent.indexOf(label) >= 0) {
+        items[i].querySelector('.val').textContent = text;
+        return;
+      }
+    }
+  }
+
+  function updateSummary(list) {
+    var videos = 0, plays = 0, own = 0, total = 0, ad = 0, inc = 0, deduct = 0, on = 0, cpsVideos = 0, cpsPlays = 0;
+    for (var i = 0; i < list.length; i++) {
+      var x = list[i];
+      if (x.status !== 'on') continue;          /* 只统计已上架的剧集 */
+      on++;
+      videos += Number(x.videos) || 0;
+      plays += Number(x.playsWan) || 0;
+      own += Number(x.ownPlaysWan) || 0;
+      total += Number(x.totalIncome) || 0;
+      ad += Number(x.adIncome) || 0;
+      inc += Number(x.incentiveIncome) || 0;
+      deduct += Number(x.deductIncome) || 0;
+      cpsVideos += Number(x.cpsVideos) || 0;
+      cpsPlays += Number(x.cpsPlaysWan) || 0;
+    }
+    function money(v) { return v ? S.fmtMoney(v) : '¥0'; }
+    setOv('上架短剧数', String(on));
+    setOv('发表自主挂载视频数', String(videos));
+    setOv('发表CPS挂载视频数', String(cpsVideos));
+    setOv('剧集播放量', S.fmtWan(plays));
+    setOv('自主挂载播放量', S.fmtWan(own));
+    setOv('CPS挂载播放量', S.fmtWan(cpsPlays));
+    setOv('剧集总收入', money(total));
+    setOv('剧集广告变现收入', money(ad));
+    setOv('剧集激励收入', money(inc));
+    setOv('所选范围扣除收入', money(deduct));
+  }
+
+  updateSummary(list);
+  }
+
+  /* 先拉取数据（连不上后端时自动用本地数据）再渲染 */
+  S.fetchAll().then(function (res) {
+    render(res.list);
+    document.dispatchEvent(new CustomEvent('series:rendered'));
+  });
+})();
+</script>
+<script>
+/* ===== 日期区间筛选：顶部三个日期框联动，选中日期后只显示区间内发表的剧集 ===== */
+(function(){
+  /* 解析「2026年11月5日」→ 当天 0 点时间戳；解析失败返回 null */
+  function parseCn(s){
+    var m=/(\d{4})年(\d{1,2})月(\d{1,2})日/.exec(s||'');
+    return m?new Date(+m[1],+m[2]-1,+m[3]).getTime():null;
+  }
+  /* 解析 input[type=date] 的值「2026-11-05」→ 当天 0 点时间戳 */
+  function parseIso(s){ return s?new Date(s+'T00:00:00').getTime():null; }
+  /* 时间戳 →「2026-11-05」，用于回填日期框 */
+  function toIso(t){
+    var d=new Date(t);
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+
+  /* 行与日期框：数据异步渲染后重新收集 */
+  var rows=[];
+  var ranges=Array.prototype.slice.call(document.querySelectorAll('.drange'));
+
+  /* 给每行数据挂上它的发表日期时间戳 */
+  function collect(){
+    rows=Array.prototype.slice.call(document.querySelectorAll('.trow'));
+    rows.forEach(function(r){
+      var el=r.querySelector('.d-date');
+      r._d=el?parseCn(el.textContent):null;
+    });
+  }
+
+  /* 读取第一个日期框的区间值 [start,end] */
+  function getRange(){
+    var ds=ranges[0].querySelectorAll('.dt');
+    return [parseIso(ds[0].value),parseIso(ds[1].value)];
+  }
+  /* 把当前区间同步到页面上所有日期框 */
+  function syncAll(){
+    var ds=ranges[0].querySelectorAll('.dt');
+    var v0=ds[0].value,v1=ds[1].value;
+    ranges.forEach(function(dr){
+      var is=dr.querySelectorAll('.dt');
+      if(is[0].value!==v0) is[0].value=v0;
+      if(is[1].value!==v1) is[1].value=v1;
+    });
+  }
+  /* 按区间筛选：行的发表日期落在 [start,end] 内才显示；只选一个日期按当天处理 */
+  function apply(){
+    var r=getRange(), s=r[0], e=r[1];
+    if(s!=null&&e!=null&&s>e){ var t=s; s=e; e=t; }   /* 起止颠倒则交换 */
+    if(e==null&&s!=null) e=s;                          /* 只填开始 → 当天 */
+    if(s==null&&e!=null) s=e;                          /* 只填结束 → 当天 */
+    rows.forEach(function(row){
+      var show=true;
+      if(row._d!=null&&s!=null&&e!=null){
+        show=(row._d>=s&&row._d<=e);
+      }
+      row.classList.toggle('hide',!show);
+    });
+  }
+
+  /* 任意日期框变化 → 同步全部日期框 → 重新筛选 */
+  ranges.forEach(function(dr){
+    var ds=dr.querySelectorAll('.dt');
+    ds.forEach(function(inp){
+      inp.addEventListener('change',function(){
+        var cur=dr.querySelectorAll('.dt');
+        var v0=cur[0].value,v1=cur[1].value;
+        ranges.forEach(function(o){
+          var is=o.querySelectorAll('.dt');
+          if(is[0]!==cur[0]) is[0].value=v0;
+          if(is[1]!==cur[1]) is[1].value=v1;
+        });
+        apply();
+      });
+    });
+  });
+
+  /* 点击某行的发表日期 → 直接筛到那一天（事件委托，异步渲染的行同样有效） */
+  document.addEventListener('click',function(e){
+    var el=e.target&&e.target.closest?e.target.closest('.d-date'):null;
+    if(!el) return;
+    var t=parseCn(el.textContent);
+    if(t==null) return;
+    var iso=toIso(t);
+    ranges.forEach(function(dr){
+      var is=dr.querySelectorAll('.dt');
+      is[0].value=iso; is[1].value=iso;
+    });
+    apply();
+  });
+
+  collect();
+  apply(); /* 初始按默认区间筛选一遍 */
+
+  /* 榜单渲染完成后重新收集行并筛选 */
+  document.addEventListener('series:rendered',function(){
+    collect();
+    apply();
+  });
+})();
+</script>
+<script>
+/* ===== 日期区间弹层：点日期框弹出月历，区间浅绿、起止日黄色圆形 ===== */
+(function () {
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var isoOf = function (y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); };
+
+  /* 弹层结构：‹ 年月 › / 星期 / 日期网格 */
+  var dp = document.createElement('div');
+  dp.className = 'dp';
+  dp.innerHTML =
+    '<div class="dp-head">' +
+      '<span class="dp-nav dp-prev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 6 9 12 15 18"/></svg></span>' +
+      '<span class="dp-title"></span>' +
+      '<span class="dp-nav dp-next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></span>' +
+    '</div>' +
+    '<div class="dp-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>' +
+    '<div class="dp-days"></div>';
+  document.body.appendChild(dp);
+
+  var title = dp.querySelector('.dp-title');
+  var daysEl = dp.querySelector('.dp-days');
+  var viewY, viewM;        /* 当前显示的年月 */
+  var startIso, endIso;    /* 弹层里正在选择/已选中的区间 */
+  var curRange = null;     /* 当前操作的日期框 */
+
+  /* 渲染当月日历（周日开头，前后补足 6 行） */
+  function render() {
+    title.textContent = viewY + '年 ' + (viewM + 1) + '月';
+    daysEl.innerHTML = '';
+    var lead = new Date(viewY, viewM, 1).getDay();
+    var base = new Date(viewY, viewM, 1 - lead);
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+      var key = isoOf(d.getFullYear(), d.getMonth(), d.getDate());
+      var cell = document.createElement('div');
+      cell.className = 'dp-day' + (d.getMonth() !== viewM ? ' out' : '');
+      cell.setAttribute('data-iso', key);
+      if (startIso && key === startIso) cell.className += ' range-start';
+      if (endIso && key === endIso) cell.className += ' range-end';
+      if (startIso && !endIso && key === startIso) cell.className += ' range-end';
+      if (startIso && endIso && key > startIso && key < endIso) cell.className += ' in-range';
+      var sp = document.createElement('span');
+      sp.textContent = d.getDate();
+      cell.appendChild(sp);
+      daysEl.appendChild(cell);
+    }
+  }
+
+  /* 写回日期框，并触发原有联动筛选 */
+  function commit(s, e) {
+    if (!curRange) return;
+    var inputs = curRange.querySelectorAll('.dt');
+    inputs[0].value = s;
+    inputs[1].value = e;
+    inputs[0].dispatchEvent(new Event('change'));
+  }
+
+  /* 打开：定位到日期框下方 */
+  function open(dr) {
+    curRange = dr;
+    var inputs = dr.querySelectorAll('.dt');
+    startIso = inputs[0].value || '';
+    endIso = inputs[1].value || '';
+    var ref = startIso ? new Date(startIso + 'T00:00:00') : new Date();
+    viewY = ref.getFullYear();
+    viewM = ref.getMonth();
+    render();
+
+    var r = dr.getBoundingClientRect();
+    var w = 304;
+    var left = r.left;
+    if (left + w > window.innerWidth - 12) left = window.innerWidth - 12 - w;
+    if (left < 12) left = 12;
+    dp.style.left = (left + window.pageXOffset) + 'px';
+    dp.style.top = (r.bottom + 6 + window.pageYOffset) + 'px';
+    dp.classList.add('on');
+  }
+
+  function close() {
+    dp.classList.remove('on');
+    curRange = null;
+  }
+
+  /* 上/下个月 */
+  dp.querySelector('.dp-prev').addEventListener('click', function () {
+    viewM--;
+    if (viewM < 0) { viewM = 11; viewY--; }
+    render();
+  });
+  dp.querySelector('.dp-next').addEventListener('click', function () {
+    viewM++;
+    if (viewM > 11) { viewM = 0; viewY++; }
+    render();
+  });
+
+  /* 选日期：第一次点起点，第二次点终点，闭合并筛选 */
+  daysEl.addEventListener('click', function (e) {
+    var cell = e.target.closest ? e.target.closest('.dp-day') : null;
+    if (!cell) return;
+    var key = cell.getAttribute('data-iso');
+    if (!key) return;
+    if (!startIso || (startIso && endIso)) {
+      startIso = key;
+      endIso = '';
+      render();
+      return;
+    }
+    var s = startIso, t = key;
+    if (t < s) { var tmp = s; s = t; t = tmp; }
+    startIso = s;
+    endIso = t;
+    render();
+    commit(s, t);
+    setTimeout(close, 150);
+  });
+
+  /* 点击框外或按 Esc 关闭 */
+  document.addEventListener('mousedown', function (e) {
+    if (!dp.classList.contains('on')) return;
+    if (dp.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('.drange')) return;
+    close();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') close();
+  });
+
+  /* 日期框改为只读，点击弹出日历（避免浏览器原生日期选择器） */
+  var inputs = document.querySelectorAll('.dt');
+  for (var i = 0; i < inputs.length; i++) inputs[i].readOnly = true;
+  var boxes = document.querySelectorAll('.drange');
+  for (var j = 0; j < boxes.length; j++) {
+    (function (dr) {
+      dr.addEventListener('click', function (e) {
+        e.preventDefault();
+        open(dr);
+      });
+    })(boxes[j]);
+  }
+})();
+</script>
+<script>
+/* ===== 横向滚动后给固定首列加黑色阴影 ===== */
+(function () {
+  var tw = document.querySelector('.twrap');
+  if (!tw) return;
+  function sync() {
+    tw.classList.toggle('rolled-left', tw.scrollLeft > 0);
+    tw.classList.toggle('rolled-right', tw.scrollLeft + tw.clientWidth < tw.scrollWidth - 1);
+  }
+  tw.addEventListener('scroll', sync);
+  sync();
+})();
+</script>
+</body>
+</html>
